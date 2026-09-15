@@ -1,4 +1,5 @@
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide";
+import { MorphIcon } from "morphicons/react";
 import type { Theme } from "../../lib/theme";
 
 const themeOrder: Theme[] = ["light", "dark", "system"];
@@ -26,7 +27,7 @@ export function ThemeToggle({ theme, onThemeChange }: ThemeToggleProps) {
     onThemeChange(themeOrder[(i + 1) % themeOrder.length]);
   };
 
-  const Icon = icons[theme];
+  const icon = icons[theme];
 
   return (
     <button
@@ -35,7 +36,7 @@ export function ThemeToggle({ theme, onThemeChange }: ThemeToggleProps) {
       aria-label={labels[theme]}
       className="rounded-full border border-border-strong bg-surface p-2.5 text-foreground shadow-2xl backdrop-blur transition hover:bg-panel focus:outline-none focus:ring-2 focus:ring-accent"
     >
-      <Icon size={18} aria-hidden="true" />
+      <MorphIcon icon={icon} size={18} aria-hidden="true" />
     </button>
   );
 }
