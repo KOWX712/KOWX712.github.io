@@ -1,21 +1,32 @@
-import { createContext, useContext, type ReactNode } from "react";
-import { motion, useReducedMotion, type Variants } from "motion/react";
+import {
+  Children,
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { observeOnce } from "../../lib/observer";
+import { usePrefersReducedMotion } from "../../lib/scroll";
 import { cn } from "../../lib/utils";
 
-/**
- * Scroll-driven float-up reveal. Renders a `motion.div` that fades and
- * translates into place the first time it enters the viewport.
- *
- * Use standalone for a single element, or nest inside <RevealGroup> to
- * participate in a staggered cascade (children inherit the group's
- * `whileInView` trigger and animate via shared variants).
- *
- * Respects `prefers-reduced-motion`: when set, the content renders
- * immediately with no animation and no wrapper layout shift.
- */
-const RevealContext = createContext(false);
+type RevealState = "false" | "true" | "done";
 
-const REVEAL_EASE = [0.22, 1, 0.36, 1] as const;
+type RevealGroupState = {
+  inGroup: boolean;
+  revealed: boolean;
+  delayOffset: number;
+};
+
+const RevealContext = createContext<RevealGroupState>({
+  inGroup: false,
+  revealed: false,
+  delayOffset: 0,
+});
 
 type RevealProps = {
   children: ReactNode;
@@ -28,6 +39,8 @@ type RevealProps = {
   duration?: number;
   /** Fraction of element in view (0–1) required to trigger. Default 0.2. */
   amount?: number;
+  /** Internal stagger delay injected by RevealGroup. */
+  _groupDelay?: number;
 };
 
 export function Reveal({
@@ -37,33 +50,58 @@ export function Reveal({
   delay = 0,
   duration = 0.7,
   amount = 0.2,
+  _groupDelay = 0,
 }: RevealProps) {
-  const inGroup = useContext(RevealContext);
-  const reduced = useReducedMotion() === true;
+  const group = useContext(RevealContext);
+  const reduced = usePrefersReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const [localState, setLocalState] = useState<RevealState>(() => (reduced ? "done" : "false"));
+  const [groupDone, setGroupDone] = useState(false);
+
+  useEffect(() => {
+    if (reduced || group.inGroup) return;
+    const el = ref.current;
+    if (!el) return;
+    return observeOnce(el, () => setLocalState("true"), { threshold: amount });
+  }, [reduced, group.inGroup, amount]);
 
   if (reduced) {
     return <div className={className}>{children}</div>;
   }
 
-  const variants: Variants = {
-    hidden: { opacity: 0, y },
-    show: {
-      opacity: 1,
-      y: 0,
-      transition: { duration, delay, ease: REVEAL_EASE },
-    },
-  };
+  const state: RevealState = group.inGroup
+    ? groupDone
+      ? "done"
+      : group.revealed
+        ? "true"
+        : "false"
+    : localState;
+
+  const effectiveDelay = group.inGroup ? _groupDelay + delay : delay;
+
+  const style: CSSProperties | undefined =
+    state === "done"
+      ? undefined
+      : ({
+          "--reveal-y": `${y}px`,
+          "--reveal-duration": `${duration}s`,
+          "--reveal-delay": `${effectiveDelay}s`,
+        } as CSSProperties);
 
   return (
-    <motion.div
-      className={cn(className)}
-      variants={variants}
-      initial={inGroup ? undefined : "hidden"}
-      whileInView={inGroup ? undefined : "show"}
-      viewport={inGroup ? undefined : { once: true, amount }}
+    <div
+      ref={ref}
+      className={cn("reveal-item", className)}
+      data-revealed={state}
+      style={style}
+      onTransitionEnd={(e) => {
+        if (e.target !== e.currentTarget || e.propertyName !== "transform") return;
+        if (group.inGroup) setGroupDone(true);
+        else setLocalState("done");
+      }}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -78,11 +116,6 @@ type RevealGroupProps = {
   amount?: number;
 };
 
-/**
- * Container that staggers the float-up of its <Reveal> children.
- * Children must be <Reveal> components (or motion elements with matching
- * `hidden`/`show` variants) to participate in the cascade.
- */
 export function RevealGroup({
   children,
   className,
@@ -90,37 +123,38 @@ export function RevealGroup({
   delay = 0.05,
   amount = 0.2,
 }: RevealGroupProps) {
-  const reduced = useReducedMotion() === true;
+  const reduced = usePrefersReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const [revealed, setRevealed] = useState(reduced);
+
+  useEffect(() => {
+    if (reduced) return;
+    const el = ref.current;
+    if (!el) return;
+    return observeOnce(el, () => setRevealed(true), { threshold: amount });
+  }, [reduced, amount]);
 
   if (reduced) {
     return (
-      <RevealContext.Provider value={true}>
+      <RevealContext.Provider value={{ inGroup: true, revealed: true, delayOffset: 0 }}>
         <div className={className}>{children}</div>
       </RevealContext.Provider>
     );
   }
 
-  const variants: Variants = {
-    hidden: {},
-    show: {
-      transition: {
-        staggerChildren: stagger,
-        delayChildren: delay,
-      },
-    },
-  };
+  let index = 0;
+  const staggeredChildren = Children.map(children, (child) => {
+    if (!isValidElement<RevealProps>(child)) return child;
+    const itemDelay = +(delay + index * stagger).toFixed(3);
+    index++;
+    return cloneElement(child, { _groupDelay: itemDelay });
+  });
 
   return (
-    <RevealContext.Provider value={true}>
-      <motion.div
-        className={cn(className)}
-        variants={variants}
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, amount }}
-      >
-        {children}
-      </motion.div>
+    <RevealContext.Provider value={{ inGroup: true, revealed, delayOffset: delay }}>
+      <div ref={ref} className={cn(className)}>
+        {staggeredChildren}
+      </div>
     </RevealContext.Provider>
   );
 }

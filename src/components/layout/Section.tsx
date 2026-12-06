@@ -9,7 +9,7 @@ export function Section({ children, className, ...props }: SectionProps) {
   return (
     <section
       className={cn(
-        "relative mx-auto flex w-full max-w-7xl flex-col px-5 py-20 sm:px-8 lg:px-12",
+        "relative isolate mx-auto flex w-full max-w-7xl flex-col px-5 py-20 sm:px-8 lg:px-12",
         className,
       )}
       {...props}

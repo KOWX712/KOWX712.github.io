@@ -60,6 +60,14 @@ function readCachedUserStats(key: string): UserStats | null {
   return null;
 }
 
+export function getCachedRepoStats(owner: string, repo: string): RepoStats | null {
+  try {
+    return readCachedRepoStats(repoCacheKey(owner, repo));
+  } catch {
+    return null;
+  }
+}
+
 export async function getRepoStats(owner: string, repo: string): Promise<RepoStats> {
   const key = repoCacheKey(owner, repo);
   const cached = readCachedRepoStats(key);

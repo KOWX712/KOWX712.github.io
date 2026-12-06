@@ -1,44 +1,52 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { usePrefersReducedMotion } from "../../lib/scroll";
-
-function getScrollProgress(): number {
-  const scrollTop = window.scrollY;
-  const docHeight = document.documentElement.scrollHeight;
-  const winHeight = window.innerHeight;
-  const maxScroll = docHeight - winHeight;
-  return maxScroll > 0 ? Math.min(1, scrollTop / maxScroll) : 1;
-}
 
 export function ScrollProgress() {
   const barRef = useRef<HTMLDivElement | null>(null);
   const reduced = usePrefersReducedMotion();
-  const [progress, setProgress] = useState(reduced ? 1 : getScrollProgress());
 
   useEffect(() => {
     if (reduced) return;
-
-    let ticking = false;
-
-    function handleScroll() {
-      if (!ticking) {
-        requestAnimationFrame(() => {
-          setProgress(getScrollProgress());
-          ticking = false;
-        });
-        ticking = true;
-      }
+    if (typeof CSS !== "undefined" && CSS.supports("animation-timeline", "scroll()")) {
+      // Driven natively on the compositor via CSS animation-timeline: scroll(root block)
+      return;
     }
 
-    setProgress(getScrollProgress());
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    const bar = barRef.current;
+    if (!bar) return;
+
+    let maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    let rafId = 0;
+
+    const update = () => {
+      rafId = 0;
+      const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      bar.style.transform = `scaleX(${progress})`;
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(update);
+    };
+
+    const onResize = () => {
+      maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      onScroll();
+    };
+
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [reduced]);
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 top-0 z-60 h-0.5 origin-left bg-accent/70"
+      className="scroll-progress-bar pointer-events-none fixed inset-x-0 top-0 z-60 h-0.5 origin-left bg-accent/70"
       ref={barRef}
-      style={{ transform: `scaleX(${progress})` }}
       aria-hidden="true"
     />
   );

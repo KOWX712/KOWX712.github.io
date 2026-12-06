@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect, type PointerEvent } from "react";
+import { useEffect, useRef } from "react";
 import type { SkillGroup } from "../../data/skills";
 import type { Locale } from "../../data/i18n";
+import { usePrefersReducedMotion } from "../../lib/scroll";
 import BorderGlow from "../ui/BorderGlow";
 
 type SkillGridProps = {
@@ -9,58 +10,105 @@ type SkillGridProps = {
 };
 
 export function SkillGrid({ groups, locale }: SkillGridProps) {
-  const [spotlight, setSpotlight] = useState({ x: 50, y: 50 });
-  const currentRef = useRef({ x: 50, y: 50 });
-  const targetRef = useRef({ x: 50, y: 50 });
-  const rafRef = useRef(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const reduced = usePrefersReducedMotion();
 
   useEffect(() => {
-    return () => cancelAnimationFrame(rafRef.current);
-  }, []);
+    if (reduced) return;
+    const el = containerRef.current;
+    if (!el) return;
 
-  function tick() {
-    const cur = currentRef.current;
-    const tgt = targetRef.current;
-    const dx = tgt.x - cur.x;
-    const dy = tgt.y - cur.y;
+    let rect: DOMRect | null = null;
+    let curX = 0;
+    let curY = 0;
+    let tgtX = 0;
+    let tgtY = 0;
+    let lastX = -999;
+    let lastY = -999;
+    let initialized = false;
+    let rafId = 0;
 
-    if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) {
-      cur.x = tgt.x;
-      cur.y = tgt.y;
-      setSpotlight({ x: cur.x, y: cur.y });
-      rafRef.current = 0;
-      return;
-    }
+    const tick = () => {
+      const dx = tgtX - curX;
+      const dy = tgtY - curY;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
+        curX = tgtX;
+        curY = tgtY;
+        rafId = 0;
+      } else {
+        curX += dx * 0.16;
+        curY += dy * 0.16;
+        rafId = requestAnimationFrame(tick);
+      }
 
-    cur.x += dx * 0.12;
-    cur.y += dy * 0.12;
-    setSpotlight({ x: cur.x, y: cur.y });
-    rafRef.current = requestAnimationFrame(tick);
-  }
-
-  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    targetRef.current = {
-      x: ((event.clientX - rect.left) / rect.width) * 100,
-      y: ((event.clientY - rect.top) / rect.height) * 100,
+      const rx = Math.round(curX);
+      const ry = Math.round(curY);
+      if (Math.abs(rx - lastX) >= 3 || Math.abs(ry - lastY) >= 3) {
+        lastX = rx;
+        lastY = ry;
+        el.style.setProperty("--sx", `${rx}px`);
+        el.style.setProperty("--sy", `${ry}px`);
+      }
     };
-    if (!rafRef.current) {
-      rafRef.current = requestAnimationFrame(tick);
-    }
-  }
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      if (!rect) rect = el.getBoundingClientRect();
+      tgtX = e.clientX - rect.left;
+      tgtY = e.clientY - rect.top;
+
+      if (!initialized) {
+        initialized = true;
+        curX = tgtX;
+        curY = tgtY;
+        lastX = Math.round(curX);
+        lastY = Math.round(curY);
+        el.style.setProperty("--sx", `${lastX}px`);
+        el.style.setProperty("--sy", `${lastY}px`);
+      }
+
+      if (!rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const onPointerLeave = () => {
+      rect = null;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const invalidateRect = () => {
+      rect = null;
+    };
+
+    el.addEventListener("pointermove", onPointerMove, { passive: true });
+    el.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    window.addEventListener("scroll", invalidateRect, { passive: true });
+    window.addEventListener("resize", invalidateRect, { passive: true });
+
+    return () => {
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerleave", onPointerLeave);
+      window.removeEventListener("scroll", invalidateRect);
+      window.removeEventListener("resize", invalidateRect);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [reduced]);
 
   return (
     <div
-      className="relative rounded-4xl border border-border bg-panel p-4 backdrop-blur sm:p-6"
-      onPointerMove={handlePointerMove}
-      style={{
-        background: `radial-gradient(circle at ${spotlight.x}% ${spotlight.y}%, var(--accent-strong), transparent 18rem), var(--panel)`,
-      }}
+      ref={containerRef}
+      className="skill-grid-panel relative overflow-hidden rounded-4xl border border-border bg-panel p-4 sm:p-6 [contain:layout_paint]"
     >
       <div className="space-y-8">
         {groups.map((group) => (
           <div key={group.id}>
-            <h3 className="mb-4 text-sm uppercase tracking-[0.35em] text-foreground-subtle">{group.title[locale]}</h3>
+            <h3 className="mb-4 text-sm uppercase tracking-[0.35em] text-foreground-subtle">
+              {group.title[locale]}
+            </h3>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {group.skills.map((skill) => (
                 <BorderGlow key={skill.name} className="p-4" borderRadius={20} fillOpacity={0.04}>
@@ -73,6 +121,10 @@ export function SkillGrid({ groups, locale }: SkillGridProps) {
                           src={skill.iconPath}
                           alt=""
                           aria-hidden="true"
+                          width={32}
+                          height={32}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-contain"
                         />
                       ) : null}

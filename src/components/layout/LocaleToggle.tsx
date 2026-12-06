@@ -17,6 +17,7 @@ export function LocaleToggle({ locale, onLocaleChange }: LocaleToggleProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!open) return;
     function handleClickOutside(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setOpen(false);
@@ -24,7 +25,7 @@ export function LocaleToggle({ locale, onLocaleChange }: LocaleToggleProps) {
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [open]);
 
   return (
     <div className="relative" ref={menuRef}>

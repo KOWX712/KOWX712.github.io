@@ -1,8 +1,8 @@
-import bindhostsIcon from "../assets/bindhosts.png";
+import bindhostsIcon from "../assets/bindhosts.webp";
 import kernelSUIcon from "../assets/kernelsu.png";
-import kpatchNextIcon from "../assets/kpatch-next.png";
-import ksuWebUIStandaloneIcon from "../assets/ksuwebuistandalone.png";
-import reMalwackIcon from "../assets/re-malwack.png";
+import kpatchNextIcon from "../assets/kpatch-next.webp";
+import ksuWebUIStandaloneIcon from "../assets/ksuwebuistandalone.webp";
+import reMalwackIcon from "../assets/re-malwack.webp";
 import { copy, type LocalizedText } from "./i18n";
 
 export type Project = {
@@ -74,18 +74,6 @@ export const otherProjects: Project[] = [
     repo: "KPatch-Next-Module",
     description: desc("externalUiRole"),
     icon: kpatchNextIcon,
-  },
-  {
-    name: "Mountify",
-    owner: "backslashxx",
-    repo: "mountify",
-    description: desc("externalUiRole"),
-  },
-  {
-    name: "KernelSU Toolkit",
-    owner: "backslashxx",
-    repo: "ksu_toolkit",
-    description: desc("externalUiRole"),
   },
   {
     name: "SystemApp Nuker",

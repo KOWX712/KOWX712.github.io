@@ -1,82 +1,104 @@
-import { useEffect, useRef, type PointerEvent } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { onScroll } from "animejs";
+import { useEffect, useRef } from "react";
 import { usePrefersReducedMotion } from "../../lib/scroll";
-
-const SCROLL_TRANSLATE = [-90, -120, -40] as const;
 
 export function PointerParallax() {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const orb1WrapRef = useRef<HTMLDivElement | null>(null);
-  const orb2WrapRef = useRef<HTMLDivElement | null>(null);
-  const cardWrapRef = useRef<HTMLDivElement | null>(null);
-
-  const pointerX = useMotionValue(0);
-  const pointerY = useMotionValue(0);
-  const springX = useSpring(pointerX, { stiffness: 80, damping: 18 });
-  const springY = useSpring(pointerY, { stiffness: 80, damping: 18 });
-  const orbX = useTransform(springX, [-1, 1], [-36, 36]);
-  const orbY = useTransform(springY, [-1, 1], [-24, 24]);
-  const cardX = useTransform(springX, [-1, 1], [28, -28]);
-  const cardY = useTransform(springY, [-1, 1], [18, -18]);
+  const orb1Ref = useRef<HTMLDivElement | null>(null);
+  const orb2Ref = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
   const reduced = usePrefersReducedMotion();
 
   useEffect(() => {
     if (reduced) return;
-    const target = containerRef.current;
-    if (!target) return;
+    const el = containerRef.current;
+    if (!el) return;
 
-    const observer = onScroll({
-      target,
-      enter: "0% 100%",
-      leave: "0% -50%",
-      onUpdate: (self) => {
-        const p = self.progress;
-        if (orb1WrapRef.current) {
-          orb1WrapRef.current.style.transform = `translate3d(0, ${p * SCROLL_TRANSLATE[0]}px, 0)`;
-        }
-        if (orb2WrapRef.current) {
-          orb2WrapRef.current.style.transform = `translate3d(0, ${p * SCROLL_TRANSLATE[1]}px, 0)`;
-        }
-        if (cardWrapRef.current) {
-          cardWrapRef.current.style.transform = `translate3d(0, ${p * SCROLL_TRANSLATE[2]}px, 0) rotate(-2deg)`;
-        }
-      },
-    });
+    let rect: DOMRect | null = null;
+    let curX = 0;
+    let curY = 0;
+    let tgtX = 0;
+    let tgtY = 0;
+    let rafId = 0;
+
+    const step = () => {
+      const dx = tgtX - curX;
+      const dy = tgtY - curY;
+      if (Math.abs(dx) < 0.002 && Math.abs(dy) < 0.002) {
+        curX = tgtX;
+        curY = tgtY;
+        rafId = 0;
+      } else {
+        curX += dx * 0.1;
+        curY += dy * 0.1;
+        rafId = requestAnimationFrame(step);
+      }
+
+      const orbX = (curX * 36).toFixed(2);
+      const orbY = (curY * 24).toFixed(2);
+      const cardX = (-curX * 28).toFixed(2);
+      const cardY = (-curY * 18).toFixed(2);
+
+      if (orb1Ref.current) {
+        orb1Ref.current.style.transform = `translate3d(${orbX}px, ${orbY}px, 0)`;
+      }
+      if (orb2Ref.current) {
+        orb2Ref.current.style.transform = `translate3d(${cardX}px, ${cardY}px, 0)`;
+      }
+      if (cardRef.current) {
+        cardRef.current.style.transform = `translate3d(${cardX}px, ${cardY}px, 0) rotate(8deg)`;
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      if (!rect) rect = el.getBoundingClientRect();
+      tgtX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      tgtY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      if (!rafId) rafId = requestAnimationFrame(step);
+    };
+
+    const invalidateRect = () => {
+      rect = null;
+    };
+
+    el.addEventListener("pointermove", onPointerMove, { passive: true });
+    el.addEventListener("pointerleave", invalidateRect, { passive: true });
+    window.addEventListener("resize", invalidateRect, { passive: true });
+
     return () => {
-      observer.revert();
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerleave", invalidateRect);
+      window.removeEventListener("resize", invalidateRect);
+      if (rafId) cancelAnimationFrame(rafId);
     };
   }, [reduced]);
 
-  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    pointerX.set(((event.clientX - rect.left) / rect.width - 0.5) * 2);
-    pointerY.set(((event.clientY - rect.top) / rect.height - 0.5) * 2);
-  }
-
   return (
-    <div
-      ref={containerRef}
-      className="absolute inset-0 overflow-hidden"
-      onPointerMove={handlePointerMove}
-    >
-      <div ref={orb1WrapRef} className="absolute left-[12%] top-[18%] will-change-transform">
-        <motion.div
-          className="h-52 w-52 rounded-full bg-glow-1 blur-3xl"
-          style={{ x: orbX, y: orbY }}
+    <div ref={containerRef} className="hero-parallax-stage absolute inset-0 overflow-hidden">
+      <div className="hero-parallax-orb1 pointer-events-none absolute left-[6%] top-[10%]">
+        <div
+          ref={orb1Ref}
+          className="h-96 w-96 rounded-full"
+          style={{
+            background: "radial-gradient(circle, var(--glow-1) 0%, transparent 68%)",
+          }}
         />
       </div>
-      <div ref={orb2WrapRef} className="absolute bottom-[20%] right-[14%] will-change-transform">
-        <motion.div
-          className="h-64 w-64 rounded-full bg-glow-2 blur-3xl"
-          style={{ x: cardX, y: cardY }}
+      <div className="hero-parallax-orb2 pointer-events-none absolute bottom-[10%] right-[8%]">
+        <div
+          ref={orb2Ref}
+          className="h-[28rem] w-[28rem] rounded-full"
+          style={{
+            background: "radial-gradient(circle, var(--glow-2) 0%, transparent 68%)",
+          }}
         />
       </div>
-      <div ref={cardWrapRef} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 will-change-transform">
-        <motion.div
-          className="h-72 w-72 rounded-[3rem] border border-border bg-panel shadow-2xl backdrop-blur"
-          style={{ x: cardX, y: cardY, rotate: 8 }}
+      <div className="hero-parallax-card pointer-events-none absolute left-1/2 top-1/2 -ml-36 -mt-36">
+        <div
+          ref={cardRef}
+          className="h-72 w-72 rounded-[3rem] border border-border bg-panel shadow-xl"
+          style={{ transform: "rotate(8deg)" }}
         />
       </div>
     </div>

@@ -1,10 +1,34 @@
 @import "tailwindcss";
 
+@property --gx {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: -999px;
+}
+
+@property --gy {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: -999px;
+}
+
+@property --sx {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --sy {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
 :root {
   color-scheme: light dark;
 
   --background: #f1f4fa;
-  --panel: rgba(255, 255, 255, 0.65);
+  --panel: rgba(255, 255, 255, 0.72);
   --surface: rgba(255, 255, 255, 0.95);
 
   --foreground: #0b1020;
@@ -24,6 +48,14 @@
   --glow-2: rgba(168, 85, 247, 0.30);
 
   --shadow: rgba(11, 16, 32, 0.10);
+
+  --card-border: rgba(11, 16, 32, 0.09);
+  --card-shadow:
+    0 2px 6px rgba(11, 16, 32, 0.06),
+    0 12px 28px -6px rgba(11, 16, 32, 0.12);
+  --glow-c1: #78350f;
+  --glow-c2: #b45309;
+  --glow-c3: #f59e0b;
 }
 
 [data-theme="dark"] {
@@ -48,6 +80,14 @@
   --glow-2: rgba(168, 85, 247, 0.18);
 
   --shadow: rgba(0, 0, 0, 0.40);
+
+  --card-border: rgba(255, 255, 255, 0.14);
+  --card-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.35),
+    0 14px 30px -8px rgba(0, 0, 0, 0.45);
+  --glow-c1: #0891b2;
+  --glow-c2: #22d3ee;
+  --glow-c3: #67e8f9;
 }
 
 @theme inline {
@@ -72,6 +112,12 @@ html {
   scroll-behavior: smooth;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -91,17 +137,253 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Native compositor-driven scroll progress bar */
+.scroll-progress-bar {
+  transform: scaleX(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+  .scroll-progress-bar {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes scroll-progress-grow {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .scroll-progress-bar {
+      animation: scroll-progress-grow auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+
+/* Native compositor-driven hero scroll parallax (isolated to prevent page-wide overlap layers) */
+.hero-parallax-stage {
+  contain: layout paint;
+  isolation: isolate;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: exit)) {
+    @keyframes hero-parallax-orb1 {
+      from {
+        transform: translateY(0);
+      }
+      to {
+        transform: translateY(-90px);
+      }
+    }
+
+    @keyframes hero-parallax-orb2 {
+      from {
+        transform: translateY(0);
+      }
+      to {
+        transform: translateY(-120px);
+      }
+    }
+
+    @keyframes hero-parallax-card {
+      from {
+        transform: translateY(0) rotate(-2deg);
+      }
+      to {
+        transform: translateY(-40px) rotate(-2deg);
+      }
+    }
+
+    .hero-parallax-stage {
+      view-timeline: --hero-scroll block;
+    }
+
+    .hero-parallax-orb1 {
+      animation: hero-parallax-orb1 auto linear both;
+      animation-timeline: --hero-scroll;
+      animation-range: exit 0% exit 100%;
+    }
+
+    .hero-parallax-orb2 {
+      animation: hero-parallax-orb2 auto linear both;
+      animation-timeline: --hero-scroll;
+      animation-range: exit 0% exit 100%;
+    }
+
+    .hero-parallax-card {
+      animation: hero-parallax-card auto linear both;
+      animation-timeline: --hero-scroll;
+      animation-range: exit 0% exit 100%;
+    }
+  }
+}
+
+/*
+ * Ultra-lightweight BorderGlow:
+ * - Registered non-inheriting --gx/--gy avoids subtree style recalcs
+ * - Paints directly on the 1px outer padding background (zero extra layers,
+ *   zero ActiveOpacityAnimation Layerize churn, zero React hover events)
+ */
+.border-glow-card {
+  position: relative;
+  overflow: hidden;
+  padding: 1px;
+  background: var(--card-border);
+  box-shadow: var(--card-shadow);
+  contain: layout style paint;
+}
+
+@media (any-hover: hover) {
+  .border-glow-card:hover {
+    background:
+      radial-gradient(
+        240px circle at var(--gx) var(--gy),
+        var(--glow-c3) 0%,
+        var(--glow-c2) 32%,
+        var(--glow-c1) 58%,
+        transparent 74%
+      ),
+      var(--card-border);
   }
 
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.001ms !important;
+  .skill-grid-panel:hover {
+    background:
+      radial-gradient(
+        18rem circle at var(--sx) var(--sy),
+        var(--accent-strong),
+        transparent 18rem
+      ),
+      var(--panel);
+  }
+}
+
+.border-glow-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-surface, var(--background));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes border-glow-shimmer {
+    0% {
+      opacity: 0;
+      transform: translateX(-110%);
+    }
+    15% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(110%);
+    }
+  }
+
+  .border-glow-sweep {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 18%,
+      var(--glow-c1) 38%,
+      var(--glow-c2) 50%,
+      var(--glow-c3) 58%,
+      transparent 78%
+    );
+    animation: border-glow-shimmer 1.15s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+}
+
+/* DiaTextReveal pure CSS gradient sweep */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes dia-text-sweep {
+    from {
+      background-position: 100% 0%;
+    }
+    to {
+      background-position: 0% 0%;
+    }
+  }
+
+  .dia-text-sweeping {
+    color: transparent;
+    background-clip: text;
+    -webkit-background-clip: text;
+    background-size: 300% 100%;
+    background-position: 100% 0%;
+    animation: dia-text-sweep var(--dia-duration, 1.5s) cubic-bezier(0.65, 0, 0.35, 1)
+      var(--dia-delay, 0s) forwards;
+  }
+}
+
+/* Compositor-only scroll reveal (2D translateY avoids permanent Trivial3DTransform GPU layers) */
+.reveal-item {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-item[data-revealed="false"] {
+    opacity: 0;
+    transform: translateY(var(--reveal-y, 28px));
+  }
+
+  .reveal-item[data-revealed="true"] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--reveal-duration, 0.65s) cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0s),
+      transform var(--reveal-duration, 0.65s) cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0s);
+  }
+}
+
+/* Compositor-only word reveal for headings */
+.text-reveal-token {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .text-reveal-root[data-revealed="false"] .text-reveal-token {
+    opacity: 0;
+    transform: translateY(var(--tr-y, 24px));
+  }
+
+  .text-reveal-root[data-revealed="true"] .text-reveal-token {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--tr-delay, 0ms),
+      transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--tr-delay, 0ms);
+  }
+}
+
+/* Hero cursor blink (stops after typing settles or on reduced motion) */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cursor-blink {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  .hero-cursor-blink {
+    animation: cursor-blink 1.1s ease-in-out 5;
   }
 }

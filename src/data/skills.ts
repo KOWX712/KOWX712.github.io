@@ -1,7 +1,13 @@
 import type { ComponentType } from "react";
-import { Antigravity, Codex, Cursor, HermesAgent, OpenClaw, OpenCode } from "@lobehub/icons";
+import {
+  AntigravityIcon,
+  ClaudeCodeIcon,
+  CodexIcon,
+  HermesAgentIcon,
+  OpenCodeIcon,
+} from "../components/skills/AgentIcons";
+import linuxWebp from "../assets/linux.webp";
 import androidSvg from "devicon/icons/android/android-plain.svg";
-import linuxSvg from "devicon/icons/linux/linux-original.svg";
 import windowsSvg from "devicon/icons/windows11/windows11-original.svg";
 import htmlSvg from "devicon/icons/html5/html5-original.svg";
 import javascriptSvg from "devicon/icons/javascript/javascript-original.svg";
@@ -29,7 +35,7 @@ export const skillGroups: SkillGroup[] = [
     title: { en: "Operating Systems", zh: "操作系统" },
     skills: [
       { name: "Android", iconPath: androidSvg },
-      { name: "Linux", iconPath: linuxSvg },
+      { name: "Linux", iconPath: linuxWebp },
       { name: "Windows", iconPath: windowsSvg },
     ],
   },
@@ -49,12 +55,11 @@ export const skillGroups: SkillGroup[] = [
     id: "agents",
     title: { en: "AI Agent Tools", zh: "AI Agent 工具" },
     skills: [
-      { name: "Codex", Icon: Codex.Color },
-      { name: "OpenCode", Icon: OpenCode.Avatar },
-      { name: "OpenClaw", Icon: OpenClaw.Color },
-      { name: "Hermes Agent", Icon: HermesAgent.Avatar },
-      { name: "Antigravity", Icon: Antigravity.Color },
-      { name: "Cursor", Icon: Cursor.Avatar },
+      { name: "Antigravity", Icon: AntigravityIcon },
+      { name: "OpenCode", Icon: OpenCodeIcon },
+      { name: "Codex", Icon: CodexIcon },
+      { name: "Claude Code", Icon: ClaudeCodeIcon },
+      { name: "Hermes Agent", Icon: HermesAgentIcon },
     ],
   },
 ];
