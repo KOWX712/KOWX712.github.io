@@ -56,6 +56,11 @@
   --glow-c1: #78350f;
   --glow-c2: #b45309;
   --glow-c3: #f59e0b;
+
+  --positive: #047857;
+  --positive-surface: color-mix(in srgb, #047857 12%, var(--background));
+  --negative: #be123c;
+  --negative-surface: color-mix(in srgb, #be123c 11%, var(--background));
 }
 
 [data-theme="dark"] {
@@ -88,6 +93,11 @@
   --glow-c1: #0891b2;
   --glow-c2: #22d3ee;
   --glow-c3: #67e8f9;
+
+  --positive: #34d399;
+  --positive-surface: color-mix(in srgb, #34d399 16%, var(--background));
+  --negative: #fb7185;
+  --negative-surface: color-mix(in srgb, #fb7185 16%, var(--background));
 }
 
 @theme inline {
@@ -106,6 +116,10 @@
   --color-border-strong: var(--border-strong);
   --color-glow-1: var(--glow-1);
   --color-glow-2: var(--glow-2);
+  --color-positive: var(--positive);
+  --color-positive-surface: var(--positive-surface);
+  --color-negative: var(--negative);
+  --color-negative-surface: var(--negative-surface);
 }
 
 html {
@@ -385,5 +399,29 @@ a {
 
   .hero-cursor-blink {
     animation: cursor-blink 1.1s ease-in-out 5;
+  }
+
+  /* Live stats SSE delta badge lifecycle (entrance -> hold -> graceful exit) */
+  @keyframes stat-delta-lifecycle {
+    0% {
+      opacity: 0;
+      transform: translateY(6px) scale(0.92);
+    }
+    6% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    86% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.96);
+    }
+  }
+
+  .stat-delta-badge {
+    animation: stat-delta-lifecycle 7.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 }

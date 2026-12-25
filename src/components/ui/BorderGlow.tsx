@@ -24,6 +24,7 @@ interface BorderGlowProps {
   glowIntensity?: number;
   coneSpread?: number;
   animated?: boolean;
+  pulseKey?: number;
   colors?: string[];
   fillOpacity?: number;
 }
@@ -34,11 +35,16 @@ const BorderGlow: React.FC<BorderGlowProps> = ({
   backgroundColor = "var(--background)",
   borderRadius = 28,
   animated = false,
+  pulseKey = 0,
   colors,
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const reduced = usePrefersReducedMotion();
-  const [sweeping, setSweeping] = useState(false);
+  const [introSweeping, setIntroSweeping] = useState(false);
+  const [dismissedPulseKey, setDismissedPulseKey] = useState(0);
+
+  const pulseSweeping = !reduced && pulseKey > 0 && dismissedPulseKey !== pulseKey;
+  const sweeping = introSweeping || pulseSweeping;
 
   useEffect(() => {
     ensurePointerGlowDelegate();
@@ -53,8 +59,8 @@ const BorderGlow: React.FC<BorderGlowProps> = ({
     const unobserve = observeOnce(
       el,
       () => {
-        setSweeping(true);
-        fallbackTimer = setTimeout(() => setSweeping(false), 1400);
+        setIntroSweeping(true);
+        fallbackTimer = setTimeout(() => setIntroSweeping(false), 1400);
       },
       { threshold: 0.25 },
     );
@@ -64,6 +70,12 @@ const BorderGlow: React.FC<BorderGlowProps> = ({
       if (fallbackTimer) clearTimeout(fallbackTimer);
     };
   }, [animated, reduced]);
+
+  useEffect(() => {
+    if (!pulseSweeping) return;
+    const timer = setTimeout(() => setDismissedPulseKey(pulseKey), 1400);
+    return () => clearTimeout(timer);
+  }, [pulseSweeping, pulseKey]);
 
   const customVars: CSSProperties & Record<string, string> = {
     borderRadius: `${borderRadius}px`,
@@ -79,9 +91,16 @@ const BorderGlow: React.FC<BorderGlowProps> = ({
     <div ref={cardRef} className="border-glow-card h-full w-full" style={customVars}>
       {sweeping && (
         <span
+          key={pulseSweeping ? `pulse-${pulseKey}` : "intro"}
           aria-hidden="true"
           className="border-glow-sweep"
-          onAnimationEnd={() => setSweeping(false)}
+          onAnimationEnd={() => {
+            if (pulseSweeping) {
+              setDismissedPulseKey(pulseKey);
+            } else {
+              setIntroSweeping(false);
+            }
+          }}
         />
       )}
       <div
